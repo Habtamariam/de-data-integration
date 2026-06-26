@@ -175,7 +175,7 @@ Includes rejected transactions with reasons.
 ### 1. Clone Repository
 
 ```bash
-git clone https://github.com/<your-username>/de-data-integration.git
+git clone https://github.com/Habtamariam/de-data-integration.git
 cd de-data-integration
 ```
 
