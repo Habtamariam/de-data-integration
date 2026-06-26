@@ -1,2 +1,10 @@
--- Merge staged rows into final Snowflake fact and reject tables.
+-- Merge staged sales into the warehouse fact table
 
+INSERT INTO DE_INTEGRATION.ANALYTICS.SALES_FACT
+SELECT *
+FROM DE_INTEGRATION.RAW.STG_CORE_SALES
+
+UNION ALL
+
+SELECT *
+FROM DE_INTEGRATION.RAW.STG_ACQUIRED_SALES;

@@ -1,6 +1,6 @@
-__pycache__/
-*.pyc
-.env
 venv/
-.venv
-.DS_Store
+__pycache__/
+.pytest_cache/
+*.pyc
+# processed outputs (IMPORTANT for take-home)
+data/processed/*.csv

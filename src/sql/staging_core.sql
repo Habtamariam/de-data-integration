@@ -1,2 +1,5 @@
--- Stage and normalize core SQL Server source rows.
+-- Stage core SQL Server sales into Snowflake
 
+CREATE OR REPLACE TABLE DE_INTEGRATION.RAW.STG_CORE_SALES AS
+SELECT *
+FROM RAW_CORE_SALES;

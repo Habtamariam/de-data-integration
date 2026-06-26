@@ -1,2 +1,10 @@
-"""Snowflake loading utilities for staged source data and final fact outputs."""
+# src/loaders/snowflake.py
 
+class SnowflakeLoader:
+
+    def save_dataframe(self, df, path):
+        df.to_csv(path, index=False)
+
+        print(
+            f"Saved {len(df)} rows -> {path}"
+        )

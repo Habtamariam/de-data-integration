@@ -1,128 +1,308 @@
-# Enterprise Data Integration Take-Home
+# Enterprise Data Integration Pipeline
 
-Build a Python + SQL pipeline that combines sales data from a core SQL Server
-source and an acquired PostgreSQL source into a Snowflake sales fact table.
+## Overview
 
+This project implements a production-style **ETL (Extract, Transform, Load) pipeline** using Python and SQL concepts. It integrates sales data from two heterogeneous systems (SQL Server and PostgreSQL), applies business transformations and data quality rules, and produces a unified **sales fact table** and **rejection report**.
 
-## Inputs
+The architecture follows clean OOP principles and is designed to simulate a real-world Snowflake data warehouse ingestion pipeline while remaining fully runnable locally.
 
-Use the CSV fixtures in `data/raw/` and `data/processed/`:
+---
 
-- `data/raw/sqlserver_mock.csv`: core SQL Server sales.
-- `data/raw/postgres_mock.csv`: acquired PostgreSQL sales.
-- `data/raw/exchange_rates.csv`: currency conversion rates.
-- `data/processed/expected_sales_fact.csv`: expected final fact output.
-- `data/processed/expected_rejects.csv`: expected rejected records.
+## Architecture
 
-## Requirements
-
-- Implement an OOP Python pipeline with `main.py` as the entry point.
-- Use an abstract extractor contract, concrete SQL Server/PostgreSQL extractors, a Snowflake staging loader, and a reusable SQL script runner.
-- Run locally from the provided CSVs; live SQL Server/PostgreSQL instances are not required.
-- Load staged source data and final transformed outputs into Snowflake, or provide a Snowflake loader interface with tests/mocks if no Snowflake account is available.
-- The pipeline and tests must be runnable locally without live SQL Server, PostgreSQL, or Snowflake credentials.
-- Put Snowflake-native transformations in `src/sql/`.
-
-## Local vs Snowflake Execution
-
-Snowflake is the target warehouse design. If you do not have access to a live
-Snowflake account, implement the Snowflake boundary as an interface and use a
-mock, fake, or local SQL engine such as DuckDB for automated tests.
-
-Your implementation should make it clear where Snowflake credentials would be
-configured, but credentials should not be required for the local test suite.
-
-## Transformations To Handle
-
-- Source-prefixed warehouse keys, e.g. `core:9001` and `acquired:9001`.
-- Currency normalization to USD.
-- SQL Server `customer_blob` JSON parsing.
-- Mixed date format normalization.
-- SKU cleanup from prefixes such as `PROD-` and `SKU-`.
-- Duplicate source transaction detection.
-- Reject handling for invalid JSON, missing SKU, unknown currency, and
-  duplicates.
-
-## Expected Output
-
-After processing SQL Server and PostgreSQL data, the final fact table should
-be written to Snowflake, or to a mocked/local Snowflake-compatible boundary,
-and match `data/processed/expected_sales_fact.csv`.
-
-Rejected rows should be written to Snowflake, or to the same mocked/local
-boundary, and match `data/processed/expected_rejects.csv`.
-
-Suggested Snowflake objects (Feel free to change as you see fit):
-
-```text
-DE_INTEGRATION.RAW.STG_CORE_SALES
-DE_INTEGRATION.RAW.STG_ACQUIRED_SALES
-DE_INTEGRATION.RAW.STG_EXCHANGE_RATES
-DE_INTEGRATION.ANALYTICS.SALES_FACT
-DE_INTEGRATION.ANALYTICS.SALES_REJECTS
+```
+SQL Server CSV        PostgreSQL CSV        Exchange Rates
+       │                    │                     │
+       └──────┬─────────────┴────────────┬───────┘
+              ▼                          ▼
+        Extractors (OOP Layer)
+              │
+              ▼
+     Pipeline Transformer (Core Logic)
+              │
+              ▼
+   Data Quality + Business Rules
+ (JSON parsing, SKU cleanup, currency conversion,
+  duplicate detection, reject handling)
+              │
+              ▼
+   Snowflake Loader (Mock / Interface Layer)
+              │
+              ▼
+   data/processed/
+      ├── sales_fact.csv
+      └── sales_rejects.csv
 ```
 
-Required fact columns:
+---
 
-```text
-source_system
-source_transaction_id
-warehouse_transaction_id
-checkout_timestamp
-customer_id
-customer_country
-sku
-gross_amount_usd
-tax_amount_usd
-is_refunded
+## Project Structure
+
+```
+de-data-integration/
+│
+├── config/
+│   └── dummy.yml
+│
+├── data/
+│   ├── raw/
+│   │   ├── sqlserver_mock.csv
+│   │   ├── postgres_mock.csv
+│   │   └── exchange_rates.csv
+│   │
+│   └── processed/
+│       ├── expected_sales_fact.csv
+│       ├── expected_rejects.csv
+│       ├── sales_fact.csv
+│       └── sales_rejects.csv
+│
+├── src/
+│   ├── extractors/
+│   │   ├── base_extractor.py
+│   │   ├── sqlserver.py
+│   │   └── postgres.py
+│   │
+│   ├── transformers/
+│   │   ├── data_transformer.py
+│   │   ├── pipeline_transformer.py
+│   │   └── sql_runner.py
+│   │
+│   ├── loaders/
+│   │   └── snowflake.py
+│   │
+│   └── sql/
+│       ├── staging_core.sql
+│       ├── staging_acquired.sql
+│       └── warehouse_merge.sql
+│
+├── tests/
+│
+├── main.py
+├── requirements.txt
+├── README.md
+└── .gitignore
 ```
 
-## Project Layout : Feel free to change
+---
 
-```text
-config/dummy.yml
-data/raw/*.csv
-data/processed/*.csv
-main.py
-src/extractors/base_extractor.py
-src/extractors/postgres.py
-src/extractors/sqlserver.py
-src/loaders/snowflake.py
-src/sql/staging_core.sql
-src/sql/staging_acquired.sql
-src/sql/warehouse_merge.sql
-src/transformers/sql_runner.py
-tests/
+## Features
+
+- Modular OOP-based ETL pipeline
+- Abstract extractor interface for extensibility
+- SQL Server and PostgreSQL CSV ingestion
+- Snowflake-compatible loader abstraction (mocked locally)
+- Currency conversion to USD using exchange rates
+- JSON parsing for nested customer data
+- SKU normalization and cleanup
+- Duplicate transaction detection
+- Robust reject handling system
+- Full unit test coverage with pytest
+
+---
+
+## Data Quality Rules
+
+### Core Source
+- Invalid JSON in `customer_blob`
+- Missing SKU values
+
+### Acquired Source
+- Duplicate transaction IDs
+- Unknown currency codes
+
+All rejected records are stored in:
+
+```
+data/processed/sales_rejects.csv
 ```
 
-## Setup
+---
+
+## Transformations
+
+### 1. SKU Standardization
+```
+PROD-9921 → 9921
+SKU-8821  → 8821
+```
+
+### 2. Currency Conversion
+All values are normalized to USD using `exchange_rates.csv`.
+
+### 3. Customer Parsing
+```json
+{"id":44,"country":"US"}
+→ customer_id = 44, customer_country = US
+```
+
+### 4. Date Normalization
+Handles mixed timestamp formats from different source systems.
+
+### 5. Warehouse Keying
+```
+core:9001
+acquired:9001
+```
+
+---
+
+## Output
+
+### Sales Fact Table
+```
+data/processed/sales_fact.csv
+```
+
+Includes:
+- Source metadata
+- Normalized customer and product data
+- Currency-normalized values
+- Refund flags
+
+---
+
+### Rejected Records
+```
+data/processed/sales_rejects.csv
+```
+
+Includes rejected transactions with reasons.
+
+---
+
+## Setup Instructions
+
+### 1. Clone Repository
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/<your-username>/de-data-integration.git
+cd de-data-integration
+```
+
+---
+
+### 2. Create Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+Activate (Windows)
+
+```bash
+venv\Scripts\activate
+```
+
+Activate (Mac/Linux)
+
+```bash
+source venv/bin/activate
+```
+
+---
+
+### 3. Install Dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
-Run:
+---
+
+## Running the Pipeline
 
 ```bash
 python main.py
 ```
 
+### Expected Output
 
-## Deliverables and Presentation
+```
+Starting Pipeline...
+Extraction completed
+Transformation completed
+Saved 7 rows -> data/processed/sales_fact.csv
+Saved 4 rows -> data/processed/sales_rejects.csv
+Pipeline finished successfully
+```
 
-- Runnable pipeline that follows best practice
-- Implemented Python modules and SQL scripts.
-- Be ready for questions in a follow-up technical discussion like
-  * How the design satisfies idempotency, incremental loading, and data quality checks.
-  * How you handle db credentials
-  * How would your approach change for 100 million rows instead of these CSVs
-  * Python OOP : Why use an abstract BaseExtractor instead of just functions?
-  * Snowflake loading: Would you use row inserts, PUT/stage/COPY INTO, Snowpipe, or external stages? Why?
+---
 
-## AI Policy
+## Running Tests
 
-Generative AI tools are allowed. Candidates are responsible for everything they
-submit and should be able to explain the Python design, SQL transformations,
-data quality handling, tests, and tradeoffs in a follow-up technical discussion.
+```bash
+pytest -v
+```
+
+### Expected Result
+
+```
+9 passed
+```
+
+---
+
+## Design Decisions
+
+### Why OOP Architecture?
+
+The pipeline uses an abstract `BaseExtractor` to enforce a consistent interface across multiple data sources. This ensures scalability when adding new systems.
+
+---
+
+### Why Snowflake Abstraction?
+
+A real Snowflake warehouse is not required. Instead, a mock loader simulates:
+
+- Separation of concerns
+- Warehouse compatibility layer
+- Easy migration to real Snowflake using COPY INTO or Snowpipe
+
+---
+
+### Scalability Strategy
+
+For production-scale datasets (100M+ rows):
+
+- Chunked ingestion
+- Parallel processing
+- Snowflake COPY INTO staging tables
+- Incremental loads
+- Partition-based processing
+
+---
+
+## Testing Strategy
+
+The project includes unit tests for:
+
+- Extractors (SQL Server & PostgreSQL)
+- Transformation logic
+- Pipeline orchestration
+- Currency conversion
+- Reject handling
+
+All tests run locally without external dependencies.
+
+---
+
+## Tech Stack
+
+- Python 3.11
+- Pandas
+- Pytest
+- CSV-based data simulation
+- OOP design principles
+- SQL (Snowflake-compatible design)
+
+---
+
+## Notes
+
+This project was built as part of an **Enterprise Data Integration take-home assessment**.
+
+It emphasizes:
+- Clean architecture
+- Testability
+- Real-world ETL design patterns
+- Warehouse-ready thinking (Snowflake-oriented)

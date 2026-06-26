@@ -1,2 +1,5 @@
--- Stage and normalize acquired PostgreSQL source rows.
+-- Stage acquired PostgreSQL sales into Snowflake
 
+CREATE OR REPLACE TABLE DE_INTEGRATION.RAW.STG_ACQUIRED_SALES AS
+SELECT *
+FROM RAW_ACQUIRED_SALES;
