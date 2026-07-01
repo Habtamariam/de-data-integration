@@ -8,8 +8,12 @@ class SQLRunner:
 
     @staticmethod
     def run(sql_file):
+        # Open and read the SQL file
         with open(sql_file, "r") as f:
             sql = f.read()
 
+        # Display the SQL file being executed
         print(f"Executing SQL: {sql_file}")
+
+        # Return the SQL script
         return sql

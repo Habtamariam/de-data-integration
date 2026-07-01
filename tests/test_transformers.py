@@ -1,6 +1,7 @@
 from src.transformers.data_transformer import DataTransformer
 
 
+# Test SKU prefix removal
 def test_clean_sku():
 
     assert DataTransformer.clean_sku(
@@ -12,6 +13,7 @@ def test_clean_sku():
     ) == "8821"
 
 
+# Test customer JSON parsing
 def test_parse_customer_blob():
 
     result = DataTransformer.parse_customer_blob(
@@ -22,6 +24,7 @@ def test_parse_customer_blob():
     assert result["customer_country"] == "US"
 
 
+# Test handling of invalid JSON
 def test_invalid_json():
 
     result = DataTransformer.parse_customer_blob(
@@ -31,6 +34,7 @@ def test_invalid_json():
     assert result is None
 
 
+# Test currency conversion to USD
 def test_currency_conversion():
 
     rates = {
@@ -45,4 +49,5 @@ def test_currency_conversion():
         rates
     )
 
+    # Verify the converted amount
     assert amount == 118.8

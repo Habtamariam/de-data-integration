@@ -2,6 +2,7 @@ import json
 import pandas as pd
 
 
+# Applies business transformation rules to the data
 class DataTransformer:
     """
     Handles all business transformation rules.
@@ -12,9 +13,11 @@ class DataTransformer:
         """
         Remove PROD- and SKU- prefixes.
         """
+        # Return None if SKU is missing or empty
         if pd.isna(sku) or str(sku).strip() == "":
             return None
 
+        # Remove unwanted SKU prefixes
         return (
             str(sku)
             .replace("PROD-", "")
@@ -27,6 +30,7 @@ class DataTransformer:
         Extract customer_id and country from JSON.
         """
         try:
+            # Parse the customer JSON data
             customer = json.loads(blob)
 
             return {
@@ -35,6 +39,7 @@ class DataTransformer:
             }
 
         except Exception:
+            # Return None if JSON is invalid
             return None
 
     @staticmethod
@@ -42,7 +47,9 @@ class DataTransformer:
         """
         Convert source currency to USD.
         """
+        # Check if the currency exists in the exchange rates
         if currency not in rates_dict:
             return None
 
+        # Convert the amount to USD and round to 2 decimal places
         return round(float(amount) * float(rates_dict[currency]), 2)

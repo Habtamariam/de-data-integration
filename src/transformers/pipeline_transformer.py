@@ -3,12 +3,14 @@ import pandas as pd
 from src.transformers.data_transformer import DataTransformer
 
 
+# Transforms data and tracks rejected records
 class PipelineTransformer:
     """
     Handles pipeline business transformations and reject records.
     """
 
     def __init__(self):
+        # Store rejected records
         self.rejects = []
 
     def transform_core(self, core_df):
@@ -18,12 +20,14 @@ class PipelineTransformer:
 
         rows = []
 
+        # Process each core record
         for _, row in core_df.iterrows():
 
             customer = DataTransformer.parse_customer_blob(
                 row["customer_blob"]
             )
 
+            # Reject invalid customer JSON
             if customer is None:
                 self.rejects.append({
                     "source_system": "core",
@@ -36,6 +40,7 @@ class PipelineTransformer:
                 row["sku_code"]
             )
 
+            # Reject missing SKU
             if sku is None:
                 self.rejects.append({
                     "source_system": "core",
@@ -44,6 +49,7 @@ class PipelineTransformer:
                 })
                 continue
 
+            # Build the final sales record
             rows.append({
                 "source_system": "core",
                 "source_transaction_id": row["tx_id"],
@@ -66,6 +72,7 @@ class PipelineTransformer:
 
         rows = []
 
+        # Create currency lookup
         rates = dict(
             zip(
                 rates_df["currency"],
@@ -73,6 +80,7 @@ class PipelineTransformer:
             )
         )
 
+        # Track processed transactions
         seen = set()
 
         for _, row in acquired_df.iterrows():
@@ -111,6 +119,7 @@ class PipelineTransformer:
                 rates
             )
 
+            # Build the final sales record
             rows.append({
                 "source_system": "acquired",
                 "source_transaction_id": tx_id,
